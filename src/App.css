@@ -1,0 +1,5 @@
+.parchment-dialog {
+  background: linear-gradient(180deg, #FBF5E8 0%, #F3E7CD 100%);
+  border: 3px solid #5A2E12;
+  box-shadow: 0 0 0 2px #C5A059 inset, 0 24px 60px rgba(30, 15, 5, 0.55);
+}
