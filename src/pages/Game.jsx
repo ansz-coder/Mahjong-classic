@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+   import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Home as HomeIcon, Settings, UserPlus, LogOut, Music, VolumeX } from "lucide-react";
 import { toast } from "sonner";
@@ -15,27 +15,28 @@ import { ResultOverlay } from "@/components/game/ResultOverlay";
 import { InviteDialog } from "@/components/game/InviteDialog";
 import { SettingsDialog } from "@/components/menu/SettingsDialog";
 
-// Synthesizer musik latar bebas hak cipta (0 KB, tanpa file MP3 eksternal)
 const BG_TRACKS = {
   china: {
     label: "China Classic",
-    tempo: 620,
+    tempo: 580,
     notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
-    pattern:,
+    pattern: "0,2,3,4,5,4,3,2,3,4,6,5,4,3,2,0".split(",").map(Number),
     wave: "triangle",
-    gain: 0.055,
-    decay: 1.5,
+    gain: 0.12,
+    decay: 1.6,
   },
   happy: {
     label: "Happy Vibe",
-    tempo: 360,
+    tempo: 350,
     notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
-    pattern:,
+    pattern: "0,2,4,5,4,2,3,4,5,6,5,4,3,2,1,0".split(",").map(Number),
     wave: "sine",
-    gain: 0.06,
-    decay: 0.65,
+    gain: 0.12,
+    decay: 0.75,
   },
 };
+
+
 const roundLabel = (lang, prevailing, hand) => {
   const W = WIND_LABEL[lang] || WIND_LABEL.en;
   if (lang === "id") return `Angin ${W[prevailing]} - Tangan ${W[hand]}`;
@@ -61,6 +62,7 @@ export default function Game() {
   const [selected, setSelected] = useState(null);
   const [dlg, setDlg] = useState(null);
   const [musicMode, setMusicMode] = useState(() => localStorage.getItem("mj_bg_music") || "china");
+  const audioCtxRef = useRef(null);
   const lastSeq = useRef(null);
   const gameId = useRef(null);
   const humans = useRef(null);
@@ -70,24 +72,31 @@ export default function Game() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Efek pemutar musik latar otomatis
+  const getAudioCtx = useCallback(() => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+      audioCtxRef.current = new AudioCtx();
+    }
+    if (audioCtxRef.current.state === "suspended") {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }, []);
+
   useEffect(() => {
     localStorage.setItem("mj_bg_music", musicMode);
     if (musicMode === "off") return;
 
     const track = BG_TRACKS[musicMode] || BG_TRACKS.china;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
     let step = 0;
 
     const playNote = () => {
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      if (ctx.state !== "running") return;
+      const ctx = getAudioCtx();
+      if (!ctx || ctx.state !== "running") return;
 
       const idx = track.pattern[step % track.pattern.length];
-      const freq = track.notes[idx];
+      const freq = track.notes[idx] || 440;
       const now = ctx.currentTime;
 
       const osc = ctx.createOscillator();
@@ -107,22 +116,28 @@ export default function Game() {
       step += 1;
     };
 
-    const unlockAudio = () => {
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    };
-    window.addEventListener("pointerdown", unlockAudio);
+    const unlock = () => { getAudioCtx(); };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
 
     playNote();
     const timer = setInterval(playNote, track.tempo);
 
     return () => {
       clearInterval(timer);
-      window.removeEventListener("pointerdown", unlockAudio);
-      ctx.close().catch(() => {});
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
-  }, [musicMode]);
+  }, [musicMode, getAudioCtx]);
+
+  useEffect(() => () => {
+    if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+      audioCtxRef.current.close().catch(() => {});
+    }
+  }, []);
 
   const cycleMusic = () => {
+    getAudioCtx();
     const order = ["china", "happy", "off"];
     const next = order[(order.indexOf(musicMode) + 1) % order.length];
     setMusicMode(next);
@@ -169,7 +184,6 @@ export default function Game() {
     });
   }, [t, announceJoins]);
 
-  // Ignore stale responses so old events are never replayed (prevents repeated voice calls).
   const apply = useCallback((s) => {
     if (lastSeq.current != null && s.seq < lastSeq.current && s.game_id === gameId.current) return;
     playEvents(s);
@@ -233,6 +247,7 @@ export default function Game() {
   };
 
   const onTile = (id) => {
+    getAudioCtx();
     if (selected === id) discardNow(id);
     else { setSelected(id); sfx.tap(); }
   };
@@ -257,4 +272,4 @@ export default function Game() {
   const musicLabel = musicMode === "china" ? "China" : musicMode === "happy" ? "Happy" : "Music Off";
 
   return (
-    <div className="teak-frame h-[100dvh] w-full overflow-hidden" data-testid="game-table">
+ 
