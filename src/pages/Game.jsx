@@ -20,7 +20,7 @@ const BG_TRACKS = {
   china: {
     label: "China Classic",
     tempo: 620,
-    // Tangga nada pentatonis Guzheng (D4, E4, F#4, A4, B4, D5, E5, F#5)
+    
     notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
     pattern:,
     wave: "triangle",
@@ -30,7 +30,7 @@ const BG_TRACKS = {
   happy: {
     label: "Happy Vibe",
     tempo: 360,
-    // Melodi ceria C Major upbeat (C4, D4, E4, G4, A4, C5, D5, E5)
+  
     notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
     pattern:,
     wave: "sine",
