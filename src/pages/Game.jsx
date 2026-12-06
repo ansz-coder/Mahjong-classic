@@ -20,7 +20,6 @@ const BG_TRACKS = {
   china: {
     label: "China Classic",
     tempo: 620,
-    
     notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
     pattern:,
     wave: "triangle",
@@ -30,7 +29,6 @@ const BG_TRACKS = {
   happy: {
     label: "Happy Vibe",
     tempo: 360,
-  
     notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
     pattern:,
     wave: "sine",
@@ -38,7 +36,6 @@ const BG_TRACKS = {
     decay: 0.65,
   },
 };
-
 const roundLabel = (lang, prevailing, hand) => {
   const W = WIND_LABEL[lang] || WIND_LABEL.en;
   if (lang === "id") return `Angin ${W[prevailing]} - Tangan ${W[hand]}`;
