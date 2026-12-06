@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.mahjong_classic_nine.twa",
+        "sha256_cert_fingerprints": ["68:CE:4A:D0:F0:5A:AB:56:A9:64:AD:D1:EC:8B:4D:92:A7:94:1D:DE:FC:8A:31:97:D4:91:84:4E:0C:FD:E1:31"]
+      }
+    }]
