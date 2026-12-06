@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Home as HomeIcon, Settings, UserPlus, LogOut } from "lucide-react";
+import { Home as HomeIcon, Settings, UserPlus, LogOut, Music, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { usePlayer, errMsg } from "@/lib/player";
 import { useSettings } from "@/lib/settings";
@@ -15,6 +15,30 @@ import { ResultOverlay } from "@/components/game/ResultOverlay";
 import { InviteDialog } from "@/components/game/InviteDialog";
 import { SettingsDialog } from "@/components/menu/SettingsDialog";
 
+// Synthesizer musik latar bebas hak cipta (0 KB, tanpa file MP3 eksternal)
+const BG_TRACKS = {
+  china: {
+    label: "China Classic",
+    tempo: 620,
+    // Tangga nada pentatonis Guzheng (D4, E4, F#4, A4, B4, D5, E5, F#5)
+    notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
+    pattern:,
+    wave: "triangle",
+    gain: 0.055,
+    decay: 1.5,
+  },
+  happy: {
+    label: "Happy Vibe",
+    tempo: 360,
+    // Melodi ceria C Major upbeat (C4, D4, E4, G4, A4, C5, D5, E5)
+    notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
+    pattern:,
+    wave: "sine",
+    gain: 0.06,
+    decay: 0.65,
+  },
+};
+
 const roundLabel = (lang, prevailing, hand) => {
   const W = WIND_LABEL[lang] || WIND_LABEL.en;
   if (lang === "id") return `Angin ${W[prevailing]} - Tangan ${W[hand]}`;
@@ -22,9 +46,11 @@ const roundLabel = (lang, prevailing, hand) => {
   return `${W[prevailing]} Wind - ${W[hand]} Hand`;
 };
 
-const TopIcon = ({ icon: Icon, onClick, testId, label }) => (
+const TopIcon = ({ icon: Icon, onClick, testId, label, active }) => (
   <button data-testid={testId} onClick={onClick} title={label}
-    className="felt-panel rounded-full h-8 sm:h-9 px-2.5 flex items-center gap-1.5 text-[#F3E5AB] text-xs font-semibold hover:bg-[#13694A] transition-colors">
+    className={`felt-panel rounded-full h-8 sm:h-9 px-2.5 flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+      active ? "bg-[#13694A] text-[#FFD97D] ring-1 ring-[#C5A059]" : "text-[#F3E5AB] hover:bg-[#13694A]"
+    }`}>
     <Icon size={15} /><span className="hidden lg:inline whitespace-nowrap">{label}</span>
   </button>
 );
@@ -37,6 +63,7 @@ export default function Game() {
   const [state, setState] = useState(null);
   const [selected, setSelected] = useState(null);
   const [dlg, setDlg] = useState(null);
+  const [musicMode, setMusicMode] = useState(() => localStorage.getItem("mj_bg_music") || "china");
   const lastSeq = useRef(null);
   const gameId = useRef(null);
   const humans = useRef(null);
@@ -45,6 +72,71 @@ export default function Game() {
   const optimistic = useRef(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  // Efek pemutar musik latar otomatis
+  useEffect(() => {
+    localStorage.setItem("mj_bg_music", musicMode);
+    if (musicMode === "off") return;
+
+    const track = BG_TRACKS[musicMode] || BG_TRACKS.china;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    let step = 0;
+
+    const playNote = () => {
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      if (ctx.state !== "running") return;
+
+      const idx = track.pattern[step % track.pattern.length];
+      const freq = track.notes[idx];
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+      osc.type = track.wave;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gainNode.gain.setValueAtTime(0.001, now);
+      gainNode.gain.exponentialRampToValueAtTime(track.gain, now + 0.04);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + track.decay);
+
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + track.decay + 0.05);
+
+      step += 1;
+    };
+
+    const unlockAudio = () => {
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    };
+    window.addEventListener("pointerdown", unlockAudio);
+
+    playNote();
+    const timer = setInterval(playNote, track.tempo);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pointerdown", unlockAudio);
+      ctx.close().catch(() => {});
+    };
+  }, [musicMode]);
+
+  const cycleMusic = () => {
+    const order = ["china", "happy", "off"];
+    const next = order[(order.indexOf(musicMode) + 1) % order.length];
+    setMusicMode(next);
+    const msg =
+      next === "china"
+        ? "🎋 Music: Classic China (Guzheng)"
+        : next === "happy"
+        ? "🎶 Music: Happy English Vibe"
+        : "🔇 Background Music Off";
+    toast(msg, { duration: 2000 });
+  };
 
   const announceJoins = useCallback((s) => {
     const now = s.seats.filter((x) => x.kind === "human").map((x) => x.pid);
@@ -165,55 +257,7 @@ export default function Game() {
   const pos = { bottom: me, right: (me + 1) % 4, top: (me + 2) % 4, left: (me + 3) % 4 };
   const lastId = state.last_discard?.tile;
   const isTurn = (i) => state.turn === i && state.phase === "play";
+  const musicLabel = musicMode === "china" ? "China" : musicMode === "happy" ? "Happy" : "Music Off";
 
   return (
     <div className="teak-frame h-[100dvh] w-full overflow-hidden" data-testid="game-table">
-      <div className="velvet relative h-full w-full rounded-xl overflow-hidden">
-        <div className="absolute top-1.5 left-2 right-2 flex items-center justify-between gap-2 z-20">
-          <div className="flex items-center gap-2">
-            <TopIcon icon={HomeIcon} testId="game-menu-button" label={t("backMenu")} onClick={() => navigate("/")} />
-            <div className="felt-panel rounded-full px-3 h-8 sm:h-9 flex items-center gap-3 text-[11px] sm:text-xs text-[#F3E5AB]">
-              <span data-testid="round-indicator" className="font-display font-bold whitespace-nowrap">{roundLabel(settings.lang, state.prevailing, state.round % 4)}</span>
-              <span className="text-[#C5A059] hidden lg:inline whitespace-nowrap">{t("pointsToWin")}: {state.settings.points_to_win}</span>
-              <span className="text-[#C5A059]">#{state.code}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <TopIcon icon={UserPlus} testId="invite-friend-button" label={t("invite")} onClick={() => setDlg("invite")} />
-            <TopIcon icon={Settings} testId="game-settings-button" label={t("settings")} onClick={() => setDlg("settings")} />
-            <TopIcon icon={LogOut} testId="leave-table-button" label={t("leave")} onClick={leave} />
-          </div>
-        </div>
-
-        <div className="absolute top-[42px] left-[13%] right-[13%] z-10 flex justify-start">
-          <OpponentSeat seat={state.seats[pos.top]} isTurn={isTurn(pos.top)} position="top" />
-        </div>
-        <div className="absolute left-[0.5%] top-[46%] -translate-y-1/2 z-10 w-[11%]">
-          <OpponentSeat seat={state.seats[pos.left]} isTurn={isTurn(pos.left)} position="left" />
-        </div>
-        <div className="absolute right-[0.5%] top-[46%] -translate-y-1/2 z-10 w-[11%]">
-          <OpponentSeat seat={state.seats[pos.right]} isTurn={isTurn(pos.right)} position="right" />
-        </div>
-
-        <div data-testid="discard-pool" className="absolute left-[12%] right-[12%] top-[max(18%,70px)] bottom-[max(25%,94px)] grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_1fr_auto] gap-x-3 gap-y-1.5 items-center">
-          <River tiles={state.seats[pos.top].discards} lastId={lastId} testId="river-top" cols={12} max={24} className="col-span-3 justify-center" />
-          <River tiles={state.seats[pos.left].discards} lastId={lastId} testId="river-left" cols={6} max={24} className="justify-end self-center" />
-          <Compass state={state} positions={pos} />
-          <River tiles={state.seats[pos.right].discards} lastId={lastId} testId="river-right" cols={6} max={24} className="justify-start self-center" />
-          <River tiles={state.seats[pos.bottom].discards} lastId={lastId} testId="river-bottom" cols={12} max={24} className="col-span-3 justify-center" />
-        </div>
-
-        <div className="absolute bottom-1.5 left-2 right-2 z-20 flex items-end justify-between gap-2">
-          <MyHand state={state} selected={selected} onTile={onTile} onSwipe={discardNow} />
-        </div>
-        <div className="absolute right-1 bottom-[max(26%,98px)] z-30">
-          <ActionBar state={state} onAct={act} />
-        </div>
-
-        <ResultOverlay state={state} onNext={() => act("next_round")} onMenu={() => navigate("/")} />
-      </div>
-      <InviteDialog open={dlg === "invite"} onClose={() => setDlg(null)} state={state} />
-      <SettingsDialog open={dlg === "settings"} onClose={() => setDlg(null)} onIntervalCommit={setIntervalRoom} />
-    </div>
-  );
-}
