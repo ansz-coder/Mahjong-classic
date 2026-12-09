@@ -266,4 +266,71 @@ export default function Game() {
     if (state && state.host === player?.pid) act("set_interval", { interval: v });
   };
 
-  if (!state) {
+ if (!state) {
+    return <div className="teak-frame h-[100dvh]"><div className="velvet h-full rounded-xl flex items-center justify-center font-display text-[#F3E5AB]">{t("loading")}</div></div>;
+  }
+
+  const me = state.me.seat;
+  const pos = { bottom: me, right: (me + 1) % 4, top: (me + 2) % 4, left: (me + 3) % 4 };
+  const lastId = state.last_discard?.tile;
+  const isTurn = (i) => state.turn === i && state.phase === "play";
+  const musicLabel = musicMode === "china" ? "China" : musicMode === "happy" ? "Happy" : "Music Off";
+
+  return (
+    <div className="teak-frame h-[100dvh] w-full overflow-hidden" data-testid="game-table">
+      <div className="velvet relative h-full w-full rounded-xl overflow-hidden">
+        <div className="absolute top-1.5 left-2 right-2 flex items-center justify-between gap-2 z-20">
+          <div className="flex items-center gap-2">
+            <TopIcon icon={HomeIcon} testId="game-menu-button" label={t("backMenu")} onClick={() => navigate("/")} />
+            <div className="felt-panel rounded-full px-3 h-8 sm:h-9 flex items-center gap-3 text-[11px] sm:text-xs text-[#F3E5AB]">
+              <span data-testid="round-indicator" className="font-display font-bold whitespace-nowrap">{roundLabel(settings.lang, state.prevailing, state.round % 4)}</span>
+              <span className="text-[#C5A059] hidden lg:inline whitespace-nowrap">{t("pointsToWin")}: {state.settings.points_to_win}</span>
+              <span className="text-[#C5A059]">#{state.code}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <TopIcon
+              icon={musicMode === "off" ? VolumeX : Music}
+              testId="game-music-button"
+              label={musicLabel}
+              active={musicMode !== "off"}
+              onClick={cycleMusic}
+            />
+            <TopIcon icon={UserPlus} testId="invite-friend-button" label={t("invite")} onClick={() => setDlg("invite")} />
+            <TopIcon icon={Settings} testId="game-settings-button" label={t("settings")} onClick={() => setDlg("settings")} />
+            <TopIcon icon={LogOut} testId="leave-table-button" label={t("leave")} onClick={leave} />
+          </div>
+        </div>
+
+        <div className="absolute top-[42px] left-[13%] right-[13%] z-10 flex justify-start">
+          <OpponentSeat seat={state.seats[pos.top]} isTurn={isTurn(pos.top)} position="top" />
+        </div>
+        <div className="absolute left-[0.5%] top-[46%] -translate-y-1/2 z-10 w-[11%]">
+          <OpponentSeat seat={state.seats[pos.left]} isTurn={isTurn(pos.left)} position="left" />
+        </div>
+        <div className="absolute right-[0.5%] top-[46%] -translate-y-1/2 z-10 w-[11%]">
+          <OpponentSeat seat={state.seats[pos.right]} isTurn={isTurn(pos.right)} position="right" />
+        </div>
+
+        <div data-testid="discard-pool" className="absolute left-[12%] right-[12%] top-[max(18%,70px)] bottom-[max(25%,94px)] grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_1fr_auto] gap-x-3 gap-y-1.5 items-center">
+          <River tiles={state.seats[pos.top].discards} lastId={lastId} testId="river-top" cols={12} max={24} className="col-span-3 justify-center" />
+          <River tiles={state.seats[pos.left].discards} lastId={lastId} testId="river-left" cols={6} max={24} className="justify-end self-center" />
+          <Compass state={state} positions={pos} />
+          <River tiles={state.seats[pos.right].discards} lastId={lastId} testId="river-right" cols={6} max={24} className="justify-start self-center" />
+          <River tiles={state.seats[pos.bottom].discards} lastId={lastId} testId="river-bottom" cols={12} max={24} className="col-span-3 justify-center" />
+        </div>
+
+        <div className="absolute bottom-1.5 left-2 right-2 z-20 flex items-end justify-between gap-2">
+          <MyHand state={state} selected={selected} onTile={onTile} onSwipe={discardNow} />
+        </div>
+        <div className="absolute right-1 bottom-[max(26%,98px)] z-30">
+          <ActionBar state={state} onAct={act} />
+        </div>
+
+        <ResultOverlay state={state} onNext={() => act("next_round")} onMenu={() => navigate("/")} />
+      </div>
+      <InviteDialog open={dlg === "invite"} onClose={() => setDlg(null)} state={state} />
+      <SettingsDialog open={dlg === "settings"} onClose={() => setDlg(null)} onIntervalCommit={setIntervalRoom} />
+    </div>
+  );
+}
