@@ -1,4 +1,4 @@
-   import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Home as HomeIcon, Settings, UserPlus, LogOut, Music, VolumeX } from "lucide-react";
 import { toast } from "sonner";
@@ -15,27 +15,32 @@ import { ResultOverlay } from "@/components/game/ResultOverlay";
 import { InviteDialog } from "@/components/game/InviteDialog";
 import { SettingsDialog } from "@/components/menu/SettingsDialog";
 
+const CHINA_NOTES = "293.66,329.63,369.99,440.0,493.88,587.33,659.25,739.99".split(",").map(Number);
+const CHINA_PATTERN = "0,2,3,4,5,4,3,2,3,4,6,5,4,3,2,0".split(",").map(Number);
+
+const HAPPY_NOTES = "261.63,293.66,329.63,392.0,440.0,523.25,587.33,659.25".split(",").map(Number);
+const HAPPY_PATTERN = "0,2,4,5,4,2,3,4,5,6,5,4,3,2,1,0".split(",").map(Number);
+
 const BG_TRACKS = {
   china: {
     label: "China Classic",
     tempo: 580,
-    notes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
-    pattern: "0,2,3,4,5,4,3,2,3,4,6,5,4,3,2,0".split(",").map(Number),
+    notes: CHINA_NOTES,
+    pattern: CHINA_PATTERN,
     wave: "triangle",
-    gain: 0.12,
+    gain: 0.14,
     decay: 1.6,
   },
   happy: {
     label: "Happy Vibe",
     tempo: 350,
-    notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
-    pattern: "0,2,4,5,4,2,3,4,5,6,5,4,3,2,1,0".split(",").map(Number),
+    notes: HAPPY_NOTES,
+    pattern: HAPPY_PATTERN,
     wave: "sine",
-    gain: 0.12,
+    gain: 0.14,
     decay: 0.75,
   },
 };
-
 
 const roundLabel = (lang, prevailing, hand) => {
   const W = WIND_LABEL[lang] || WIND_LABEL.en;
@@ -213,7 +218,7 @@ export default function Game() {
   }, [player, loading, poll, code, navigate]);
 
   useEffect(() => () => { refresh(); }, []); // eslint-disable-line
-  useEffect(() => { preloadSpeech([...Array(34).keys()].map(tileSpeech).concat(Object.values(ACTION_SPEECH))); }, []);
+  useEffect(() => { preloadSpeech("0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33".split(",").map(Number).map(tileSpeech).concat(Object.values(ACTION_SPEECH))); }, []);
 
   const act = async (type, extra = {}) => {
     acting.current = true;
@@ -240,7 +245,7 @@ export default function Game() {
     setState((s) => ({
       ...s,
       last_discard: { seat, tile: id },
-      seats: s.seats.map((x, i) => (i === seat ? { ...x, discards: [...x.discards, id], hand_count: x.hand_count - 1 } : x)),
+      seats: s.seats.map((x, i) => (i === seat ? { ...x, discards: x.discards.concat(id), hand_count: x.hand_count - 1 } : x)),
       me: { ...s.me, hand: s.me.hand.filter((h) => h !== id), drawn: null, my_turn: false, options: {}, suggest: null },
     }));
     act("discard", { tile: id });
@@ -262,14 +267,3 @@ export default function Game() {
   };
 
   if (!state) {
-    return <div className="teak-frame h-[100dvh]"><div className="velvet h-full rounded-xl flex items-center justify-center font-display text-[#F3E5AB]">{t("loading")}</div></div>;
-  }
-
-  const me = state.me.seat;
-  const pos = { bottom: me, right: (me + 1) % 4, top: (me + 2) % 4, left: (me + 3) % 4 };
-  const lastId = state.last_discard?.tile;
-  const isTurn = (i) => state.turn === i && state.phase === "play";
-  const musicLabel = musicMode === "china" ? "China" : musicMode === "happy" ? "Happy" : "Music Off";
-
-  return (
- 
